@@ -1,0 +1,14 @@
+{
+  "name": "userscript-dev-shell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Debug shell for Tampermonkey userscripts: run the latest dev build without reinstalling",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/config.test.js && node tests/dev.test.js && node tests/shell.test.js && node tests/ended.test.js",
+    "mutants": "node tests/shell.test.js --mutants && node tests/ended.test.js --mutants"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
