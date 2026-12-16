@@ -17,7 +17,7 @@ You install a small **debug shell** once. It normally does nothing. Once started
 > - Give tokens and apps access only to the repos they need.
 > - Be careful about who else can push to the repo.
 
-This is a reference version: use it as a starting point. It may not be kept up to date. The automated tests run in Chromium with simulated Tampermonkey functions; this version has not yet been tried in a real Tampermonkey.
+This is a reference version: use it as a starting point. It may not be kept up to date. The automated tests run in Chromium with simulated Tampermonkey functions. Starting, running and ending a debug session, with the released script stepping aside, has also been tried with the real Tampermonkey in Chrome. Other browsers have not been tried.
 
 ## What you need
 
