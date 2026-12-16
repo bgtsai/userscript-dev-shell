@@ -10,7 +10,7 @@ const { checkConfig, CLAUDE_HOSTS } = require('../config.js');
 
 const CTRL = 'https://example.com/userscript-dev-shell';
 const NAME = "Test '腳本"; // quotes and non-ASCII on purpose
-const config = (extra) => checkConfig({ shellRepo: 'me/shells', strictSites: ['bank.test'], ...extra });
+const config = (extra) => checkConfig({ strictSites: ['bank.test'], ...extra });
 const make = (v, extra = '') => {
   const head = `// ==UserScript==\n// @name ${NAME}\n// @name:fr T\n// @version ${v}\n// @match https://a.test/*\n// @grant GM_getValue\n// ==/UserScript==\n`;
   return `${head}(function () {\n    'use strict';\n${yieldSnippet(head)}\n    window.__ran = (window.__ran || []).concat('${v}'); window.__early = !window.__pageScript; ${extra}\n})();`;
@@ -97,6 +97,8 @@ ${code}
 function checkGenerated() {
   ck('step-aside code is recognised', canYield(make('1')) && !canYield(make('1').replace('debug-shell-ask', 'x')));
   ck('loads from the dev branch', build().includes('SOURCE = "https://github.com/me/repo/raw/refs/heads/dev/scripts/%E4%B8%AD%E6%96%87/a.user.js"'));
+  ck('shell updates itself from beside the script on dev', ['updateURL', 'downloadURL'].every((k) => new RegExp(`@${k} +https://github.com/me/repo/raw/refs/heads/dev/scripts/%E4%B8%AD%E6%96%87/a.debug.user.js\\n`).test(build())));
+  ck('reworded comments still count as step-aside code', canYield(make('1').replace('// this copy is being run by the debug shell', '// 別的說明').replace('/* the site blocks localStorage */', '/* x */')));
   ck('every localised name gets the suffix', /@name +Test '腳本 \[Debug\]/.test(build()) && /@name:fr +T \[Debug\]/.test(build()));
   ck('Chinese texts', /@name +Test '腳本【除錯用】/.test(build({ language: 'zh-TW' })) && build({ language: 'zh-TW' }).includes('開始除錯（正式版讓位）'));
   ck('both languages have the same texts', Object.keys(TEXTS.en).join() === Object.keys(TEXTS['zh-TW']).join());

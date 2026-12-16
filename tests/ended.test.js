@@ -10,7 +10,7 @@ const make = (v) => {
   const head = `// ==UserScript==\n// @name ${NAME}\n// @version ${v}\n// @match https://claude.ai/*\n// @grant GM_getValue\n// ==/UserScript==\n`;
   return `${head}(function () {\n    'use strict';\n${yieldSnippet(head)}\n    window.__ran = '${v}';\n})();`;
 };
-let SHELL = buildShell(make('1'), 'me/repo', 'a.user.js', checkConfig({ shellRepo: 'me/shells' }));
+let SHELL = buildShell(make('1'), 'me/repo', 'a.user.js', checkConfig());
 const MUTANTS = [
   ['does not listen', 'GM_addValueChangeListener(ACTIVE_KEY, (key', "GM_addValueChangeListener('x', (key", 'label says ended'],
   ['reloads by itself', 'state.ended = !now; report();', 'state.ended = !now; report(); if (!now) location.reload();', 'was not reloaded'],

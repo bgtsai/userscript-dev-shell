@@ -3,7 +3,8 @@
 //   node dev.js push   <script> "message"   push the changed version and update its debug shell
 //   node dev.js finish <script> "message"   tested: make the file on main identical to the one on dev
 //   node dev.js status <script>             are the two the same?
-// <script> is its path inside the main working folder; the copy to edit is in the <repo>-dev folder next to it
+// <script> is its path inside the main working folder; the copy to edit is in the <repo>-dev folder next to it.
+// The debug shell is kept on dev as well, right beside the script
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -24,21 +25,17 @@ const run = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'u
 const tryRun = (cwd, ...a) => { try { return run(cwd, ...a); } catch { return null; } };
 const githubRepo = (cwd) => ((tryRun(cwd, 'config', '--get', 'remote.origin.url') || '').trim().match(/github\.com[/:](.+?)(?:\.git)?\/?$/) || [])[1];
 
-const home = process.env.DEBUG_SHELL_HOME || __dirname; // the repo holding the shells, normally this one; the tests replace it
-let config;
-try { config = loadConfig(home); } catch (e) { die(e.message); }
-const { mainBranch: MAIN, devBranch: DEV } = config;
-// The shells are pushed to this folder's origin but installed from shellRepo, so both must be the same place
-if ((githubRepo(home) || '').toLowerCase() !== config.shellRepo.toLowerCase()) die(`config.json says the shells belong in ${config.shellRepo}, but this folder's origin is ${githubRepo(home) || 'not on GitHub'}. Use your own private copy, see README.md`);
-
 const file = path.resolve(target);
 let near = path.dirname(file); while (!fs.existsSync(near)) near = path.dirname(near); // the folder of a new script may not exist yet
 const root = (tryRun(near, 'rev-parse', '--show-toplevel') || '').trim() || die('the script is not inside a git repo');
+let config;
+try { config = loadConfig(root); } catch (e) { die(e.message); }
+const { mainBranch: MAIN, devBranch: DEV } = config;
 const rel = path.relative(fs.realpathSync(root), path.join(fs.realpathSync(near), path.relative(near, file))).split(path.sep).join('/');
 const repo = githubRepo(root) || die('the origin of the script repo is not on GitHub');
-const shellFile = path.join(home, shellPath(rel));
 const devRoot = `${root}-dev`;
 const devFile = path.join(devRoot, rel);
+const shellFile = path.join(devRoot, shellPath(rel));
 
 const remoteHas = (branch) => run(root, 'ls-remote', '--heads', 'origin', `refs/heads/${branch}`).trim() !== '';
 const fetchBranch = (b) => run(root, 'fetch', '-q', 'origin', `+refs/heads/${b}:refs/remotes/origin/${b}`); // no --depth: it would cut local history short
@@ -61,7 +58,7 @@ function openDev() {
     return;
   }
   fetchBranch(DEV);
-  if (show(DEV, MARK) === null) die(`${repo} already has a ${DEV} branch that this tool did not make. Ask the user first; "devBranch" in config.json can use another name`);
+  if (show(DEV, MARK) === null) die(`${repo} already has a ${DEV} branch that this tool did not make. Ask the user first; the "devBranch" setting can use another name`);
   if (!fs.existsSync(devRoot)) {
     run(root, 'worktree', 'prune');
     run(root, 'worktree', 'add', '-q', '--detach', devRoot, `refs/remotes/origin/${DEV}`);
@@ -84,25 +81,19 @@ function commitDev(msg) {
   setBase();
 }
 
-// Catches up with GitHub before generating, so the running number never goes backwards
+// Writes the shell beside the script; commitDev pushes both together. Returns whether the user has to install it again
 function writeShell() {
-  run(home, 'pull', '-q', '--rebase', '--autostash', 'origin', 'main');
   const prev = fs.existsSync(shellFile) ? fs.readFileSync(shellFile, 'utf8') : null;
-  if (prev && !prev.includes(JSON.stringify(rawUrl(repo, DEV, rel)))) die(`${path.basename(shellFile)} already belongs to another script with the same file name. Rename one of them`);
   const next = nextShell(prev, fs.readFileSync(devFile, 'utf8'), repo, rel, config);
   if (next === prev) return false;
-  fs.mkdirSync(path.dirname(shellFile), { recursive: true });
   fs.writeFileSync(shellFile, next);
-  run(home, 'add', '--', shellPath(rel));
-  run(home, 'commit', '-q', '-m', `Debug shell: ${path.basename(rel)} v${versionOf(next)}`, '--', shellPath(rel));
-  run(home, 'push', '-q', 'origin', 'HEAD:main');
   return true;
 }
 
 function report(shellChanged) {
   console.log('dev :', label(show(DEV, rel)));
   console.log('main:', label(show(MAIN, rel)));
-  if (shellChanged) console.log('The shell changed, the user has to install it:', shellUrl(rel, config));
+  if (shellChanged) console.log('The shell changed, the user has to install it:', shellUrl(repo, rel, config));
 }
 
 // Forgetting to switch wastes a whole test round, so these reminders are printed every time

@@ -1,12 +1,17 @@
 // Run: node tests/config.test.js
-const { checkConfig, startsFromMenu } = require('../config.js');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { checkConfig, loadConfig, startsFromMenu } = require('../config.js');
 let bad = 0;
 const ck = (name, ok) => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', name); };
-const ok = { shellRepo: 'me/shells' };
-const refuses = (extra, word) => { try { checkConfig({ ...ok, ...extra }); return false; } catch (e) { return e.message.includes(word); } };
+const refuses = (extra, word) => { try { checkConfig(extra); return false; } catch (e) { return e.message.includes(word); } };
 
-ck('a minimal config is enough', checkConfig(ok).mode === 'normal');
-ck('the shipped config must be filled in first', refuses(require('../config.json'), 'shellRepo'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-'));
+ck('no settings file: defaults', loadConfig(dir).mode === 'normal');
+fs.writeFileSync(path.join(dir, 'userscript-dev-shell.json'), '{"mode":"strict"}'); ck('settings file is read', loadConfig(dir).mode === 'strict');
+fs.writeFileSync(path.join(dir, 'userscript-dev-shell.json'), '{"mode":'); let broken = false; try { loadConfig(dir); } catch (e) { broken = /not valid JSON/.test(e.message); } ck('broken settings file stops', broken);
+fs.rmSync(dir, { recursive: true });
 ck('unknown settings', refuses({ strictSite: [] }, 'unknown'));
 ck('wrong mode', refuses({ mode: 'off' }, 'mode'));
 ck('wrong language', refuses({ language: 'xx' }, 'language'));
@@ -18,7 +23,7 @@ ck('control page cannot be on an own strict site', refuses({ controlPage: 'https
 ck('main and dev must differ', refuses({ devBranch: 'main' }, 'differ'));
 
 const script = (m) => `// ==UserScript==\n// @name T\n// @match ${m}\n// ==/UserScript==\n`;
-const menu = (m, extra) => startsFromMenu(script(m), checkConfig({ ...ok, ...extra }));
+const menu = (m, extra) => startsFromMenu(script(m), checkConfig(extra));
 ck('ordinary site: Claude can start', !menu('https://a.test/*'));
 ck('claude.ai: user starts', menu('https://claude.ai/*') && menu('https://*.claude.ai/*'));
 ck('own strict site: user starts', menu('*://www.bank.test/*', { strictSites: ['bank.test'] }) && !menu('*://notbank.test/*', { strictSites: ['bank.test'] }));

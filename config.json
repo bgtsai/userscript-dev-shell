@@ -1,9 +1,0 @@
-{
-  "shellRepo": "YOUR_NAME/YOUR_PRIVATE_REPO",
-  "controlPage": "https://example.com/userscript-dev-shell",
-  "mode": "normal",
-  "strictSites": [],
-  "language": "en",
-  "mainBranch": "main",
-  "devBranch": "dev"
-}

@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SHELL_VERSION = '1.0.0'; // a running number is appended, see nextShell
+const SHELL_VERSION = '4.0.0'; // a running number is appended, see nextShell. Starts at 4 because shells made before this repo existed used 1 to 3
 const KEEP = new Set(['namespace', 'author', 'match', 'include', 'exclude', 'exclude-match', 'run-at', 'run-in', 'sandbox', 'noframes', 'grant', 'connect', 'resource', 'icon', 'license']);
 const neededTags = (config) => [
   ['match', config.controlPage],
@@ -63,8 +63,9 @@ function hashOf(text) {
 // github.com rather than raw.githubusercontent.com: only github.com carries the browser's sign-in, which private repos need
 const rawUrl = (repo, branch, rel) => `https://github.com/${repo}/raw/refs/heads/${branch}/${encodeURI(rel)}`;
 
-const shellPath = (rel) => `shells/${path.posix.basename(rel).replace(/\.user\.js$/, '.debug.user.js')}`;
-const shellUrl = (rel, config) => rawUrl(config.shellRepo, 'main', shellPath(rel));
+// The shell sits next to the script on the dev branch, so it never shows up on main
+const shellPath = (rel) => rel.replace(/\.user\.js$/, '.debug.user.js');
+const shellUrl = (repo, rel, config) => rawUrl(repo, config.devBranch, shellPath(rel));
 const versionOf = (code) => (code.match(/^\/\/ @version\s+(\S+)/m) || [])[1] || '?';
 
 // code: the script; repo: owner/name; rel: path of the script inside its repo; rev: running number of the shell
@@ -85,7 +86,7 @@ function buildShell(code, repo, rel, config, rev = 1) {
   // The suffix goes last so the script and its shell stay next to each other in Tampermonkey's sorted list.
   // Localised names (@name:xx) need it too: Tampermonkey shows the one for its own language
   const names = tags.filter(([k]) => /^name(:|$)/.test(k)).map(([k, v]) => [k, v + text.suffix]);
-  const self = shellUrl(rel, config);
+  const self = shellUrl(repo, rel, config);
   const header = [...names, ['version', version], ['updateURL', self], ['downloadURL', self], ['description', text.description], ...kept]
     .map(([k, v]) => `// @${k.padEnd(13)}${v}`.trimEnd()).join('\n');
 
@@ -127,7 +128,8 @@ function yieldSnippet(code) {
   const name = (code.match(/^\/\/ @name[ \t]+(.*?)[ \t]*$/m) || [])[1] || '';
   return fs.readFileSync(path.join(__dirname, 'yield_snippet.js'), 'utf8').replace('__NAME__', () => name.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
 }
-const withoutComments = (s) => s.replace(/\r\n/g, '\n').replace(/^[ \t]*\/\/.*\n/gm, '');
+// Comments do not count, so translated or reworded comments are fine
+const withoutComments = (s) => s.replace(/\r\n/g, '\n').replace(/^[ \t]*\/\/.*\n/gm, '').replace(/[ \t]+\/\/ .*$/gm, '').replace(/\/\*.*?\*\//g, '');
 const canYield = (code) => withoutComments(code).includes(withoutComments(yieldSnippet(code)));
 
 module.exports = { buildShell, nextShell, shellPath, shellUrl, rawUrl, badUpdateUrls, yieldSnippet, canYield, hashOf, versionOf, TEXTS };
